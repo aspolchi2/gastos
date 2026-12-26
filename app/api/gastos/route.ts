@@ -1,11 +1,8 @@
-import { after } from "next/server";
 import { auth } from "@/auth";
-import clientPromise from "@/app/utils/mongodb";
-import { notifyOthers } from "@/app/utils/push";
-import { agregarEnPlanilla } from "@/app/utils/planilla";
+import { guardarGasto } from "@/app/utils/gastos";
 import { parseDia } from "@/lib/fecha";
 import { gastoCategorias, origenes } from "@/lib/data";
-import { formatMonto, parseDetalle } from "@/lib/format";
+import { parseDetalle } from "@/lib/format";
 
 const CATEGORIAS = new Set(gastoCategorias.map((c) => c.slug));
 const ORIGENES = new Set(origenes.map((o) => o.slug));
@@ -56,49 +53,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const client = await clientPromise;
-    const result = await client
-      .db("gastos")
-      .collection("gastos")
-      .insertOne({
-        userEmail: session.user.email,
-        fecha,
-        monto, // en centavos
-        moneda,
-        tipo,
-        categoria,
-        origen,
-        ...(detalle && { detalle }),
-        createdAt: new Date(),
-      });
-
-    // Avisamos al otro usuario quién cargó el gasto y cuánto.
-    const quien = session.user.name ?? session.user.email;
-    const importe = formatMonto(monto, moneda);
-    const email = session.user.email;
-    // Después de responder: avisar al otro y copiar a la planilla. Ninguno
-    // bloquea ni hace fallar el guardado.
-    after(() =>
-      Promise.allSettled([
-        notifyOthers(email, {
-          title: "Nuevo gasto",
-          body: `${quien} cargó un gasto de ${importe}${detalle ? ` (${detalle})` : ""}`,
-          url: "/",
-        }),
-        agregarEnPlanilla({
-          id: result.insertedId,
-          coleccion: "gastos",
-          fecha,
-          monto,
-          moneda,
-          categoria,
-          tipo,
-          detalle,
-        }),
-      ]),
+    const { id } = await guardarGasto(
+      { fecha, monto, moneda, tipo, categoria, origen, detalle },
+      { email: session.user.email, quien: session.user.name ?? session.user.email },
     );
 
-    return Response.json({ ok: true, id: result.insertedId }, { status: 201 });
+    return Response.json({ ok: true, id }, { status: 201 });
   } catch (error) {
     return Response.json(
       {

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions/auth";
 
@@ -59,6 +60,14 @@ export default function UserMenu({ image, name }: UserMenuProps) {
           <p className="truncate border-b border-white/10 px-4 py-2.5 text-sm text-zinc-400">
             {name}
           </p>
+          <Link
+            href="/widget"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2.5 text-sm text-zinc-200 hover:bg-white/5"
+          >
+            Clave del widget
+          </Link>
           <form action={signOutAction}>
             <button
               type="submit"
