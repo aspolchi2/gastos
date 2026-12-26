@@ -13,6 +13,7 @@ import Segmented from "@/components/ui/Segmented";
 import MontoInput, { type Moneda } from "@/components/registrar/MontoInput";
 import DetalleInput from "@/components/registrar/DetalleInput";
 import { gastosVariables, gastosFijos, origenes } from "@/lib/data";
+import { leerPrecarga } from "@/lib/precarga";
 import type { Saldo, Saldos } from "@/app/utils/saldos";
 import { formatMonto } from "@/lib/format";
 
@@ -55,6 +56,33 @@ export default function GastoForm({ saldos }: { saldos: Saldos }) {
     (document.activeElement as HTMLElement | null)?.blur();
     scrollRef.current?.scrollTo({ top: 0 });
   }, [step]);
+
+  // El widget del teléfono abre el formulario con los datos en el hash
+  // (#monto=…&categoria=…). Se precargan una vez y se limpia la URL, así
+  // recargar la página no los repite. Nada se guarda sin tocar "Guardar".
+  React.useEffect(() => {
+    const aplicar = () => {
+      const precarga = leerPrecarga(window.location.hash);
+      if (!precarga) return;
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      setStatus("idle");
+      setError(null);
+      setMonto(precarga.monto);
+      setMoneda(precarga.moneda);
+      setCategoria(precarga.categoria);
+      setTipo(precarga.tipo);
+      setOrigen(precarga.origen);
+      // Vamos al primer paso que falte completar.
+      setStep(precarga.monto <= 0 ? 0 : precarga.categoria ? 2 : 1);
+    };
+    aplicar();
+    window.addEventListener("hashchange", aplicar);
+    return () => window.removeEventListener("hashchange", aplicar);
+  }, []);
 
   const paso = STEPS[step];
 
